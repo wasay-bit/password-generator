@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  WORDS,
   MIN_WORDS,
   MAX_WORDS,
   DICEWARE_WORDS,
@@ -9,6 +8,7 @@ import {
   bitsPerCharacter,
   generatePassphrase,
 } from "../lib/passphrase.js";
+import { WORDS } from "../lib/wordlist.js";
 import { rows } from "../scripts/passphrase-table.js";
 
 // A fill that always returns the same 32-bit value, so a run is repeatable.
