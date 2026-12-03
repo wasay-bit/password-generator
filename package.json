@@ -10,6 +10,7 @@
   "scripts": {
     "test": "node --test",
     "generate": "node cli.js",
-    "table": "node scripts/entropy-table.js"
+    "table": "node scripts/entropy-table.js",
+    "passphrases": "node scripts/passphrase-table.js"
   }
 }

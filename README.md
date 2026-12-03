@@ -23,6 +23,7 @@ This project gets both right, shows the arithmetic behind the strength estimate,
 node cli.js                        # one 20-character password
 node cli.js --length 32 --count 5  # five 32-character passwords
 node cli.js --no-symbols           # letters and digits only
+node cli.js --passphrase --words 8 # eight random words instead
 node cli.js --help                 # all options
 ```
 
@@ -50,6 +51,39 @@ Two things worth reading off that table:
 
 The generator labels a password Weak under 60 bits, Reasonable from 60, Strong from 80, and Very strong from 100. The default 20 characters reach 126.
 
+## Passphrases
+
+A passphrase is a few random words joined together. The point is that a person can remember it without writing it down, which matters for the one password that protects a password manager.
+
+```bash
+node cli.js --passphrase                # five words
+node cli.js --passphrase --words 8
+node cli.js --passphrase --capitalize --separator "."
+```
+
+Each word is chosen independently from `lib/wordlist.js`, so it carries log₂(list size) bits, and the total is the number of words times that. `npm run passphrases` prints the comparison below from the real code.
+
+| Option | Bits | Characters typed | Bits per character |
+|---|---|---|---|
+| 12 random characters | 76 | 12 | 6.33 |
+| 16 random characters | 101 | 16 | 6.31 |
+| 20 random characters | 126 | 20 | 6.3 |
+| 24 random characters | 152 | 24 | 6.33 |
+| 5 words from this list (250 words) | 39 | 27 | 1.44 |
+| 6 words from this list (250 words) | 47 | 33 | 1.42 |
+| 8 words from this list (250 words) | 63 | 45 | 1.4 |
+| 10 words from this list (250 words) | 79 | 56 | 1.41 |
+| 6 Diceware words (7776 words) | 77 | 33 | 2.33 |
+| 8 Diceware words (7776 words) | 103 | 45 | 2.29 |
+
+The table says something less flattering than the usual "passphrases are stronger" claim, and it is worth reading carefully:
+
+- **A passphrase is not stronger than random characters.** Every random-character option beats every passphrase on bits per character typed, by about four to one. Eight words from this list give 63 bits and take 45 characters to type; twelve random characters give 76 bits in twelve. If the only goal is entropy per keystroke, random characters win.
+- **The word list is the whole game.** Six words from this list are worth 47 bits. Six Diceware words, from a list of 7776, are worth 77. Same number of words, same typing, 30 more bits. That is why real passphrase systems use a big list: 250 words is 7.97 bits per word, 7776 is 12.93.
+- **This list is small on purpose.** It is short enough to read and check, which is why it is in the repo. It is not a good list for real use, and the table is here to show the difference rather than to hide it.
+
+So the honest summary: use a passphrase when you have to memorise it, use random characters when something else can remember it, and if you want a passphrase, the list size matters more than the word count.
+
 ## Design choices
 
 - **Secure randomness.** Uses the platform's cryptographic random source (`crypto.getRandomValues`), never `Math.random`. A test replaces `Math.random` with a function that throws, so the code fails loudly if it ever reaches for it.
@@ -62,11 +96,15 @@ The generator labels a password Weak under 60 bits, Reasonable from 60, Strong f
 ## Files
 
 - `lib/generator.js`: the tested core (random numbers, character sets, generation, strength labels).
-- `cli.js`: the command-line tool. Uses `lib/generator.js`.
-- `client.js`: the browser page. Runs as a single file in the Gadget, so it keeps its own copy of the rules.
+- `lib/passphrase.js`: passphrase mode (word choice, entropy, bits per character).
+- `lib/wordlist.js`: the 250-word list, ten words for each letter except x.
+- `cli.js`: the command-line tool. Uses `lib/generator.js` and `lib/passphrase.js`.
+- `client.js`: the browser page. Runs as a single file in the Gadget, so it keeps its own copy of the rules. It has no passphrase mode yet.
 - `server.js`: a placeholder for the Gadget platform. It doesn't handle passwords.
 - `scripts/entropy-table.js`: prints the table above from the real character sets.
+- `scripts/passphrase-table.js`: prints the passphrase comparison from the real word list.
 - `test/generator.test.js`: tests for the core: randomness, rejection sampling, character rules, errors, entropy, and strength labels.
+- `test/passphrase.test.js`: tests for the word list, the entropy maths, and the comparison table.
 - `test/entropy-table.test.js`: checks the table, so the README cannot drift away from the code.
 - `test/sync.test.js`: checks that `client.js` matches the character sets and strength thresholds in the core.
 - `LEARNING.md`: a walkthrough of how the code works.
@@ -78,6 +116,7 @@ Tests run with `npm test`. They also run automatically on every push and pull re
 
 ## Limitations
 
+- The passphrase word list is too small for real use, and the README table shows what that costs: 250 words is 7.97 bits per word against Diceware's 12.93. It is in the repo to be read and checked, not to be relied on.
 - The entropy figure assumes the generator is working correctly. It measures the generator's randomness, not how well a password resists cracking. A password with 126 bits of entropy is still weak if it is reused.
 - The browser copy of the rules is not imported from the core, because of how the Gadget runs. `test/sync.test.js` catches drift in the key values, not every change.
 - Anything shown on screen is only as safe as the device and browser it runs on.
